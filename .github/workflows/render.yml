@@ -89,6 +89,12 @@ jobs:
       - name: Inspect chunks
         run: ls -la chunks
 
+      - name: Install ffmpeg
+        run: |
+          sudo apt-get update -y
+          sudo apt-get install -y ffmpeg
+          ffmpeg -version | head -n 1
+
       - name: Concatenate chunks
         run: |
           cd chunks
@@ -97,7 +103,8 @@ jobs:
             echo "file 'chunk_$i.mp4'" >> list.txt
           done
           cat list.txt
-          ffmpeg -y -f concat -safe 0 -i list.txt -c copy ../final_silent.mp4
+          ffmpeg -y -f concat -safe 0 -i list.txt -c copy ../final_silent.mp4 \
+            || ffmpeg -y -f concat -safe 0 -i list.txt -c:v libx264 -crf 18 -pix_fmt yuv420p ../final_silent.mp4
 
       - name: Mux voiceover audio
         run: |
