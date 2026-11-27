@@ -1,0 +1,127 @@
+name: Render Nuclear Boy Scout
+
+# Runs automatically when the composition/assets are pushed, and can be re-run by hand.
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "src/videos/NuclearBoyScout.tsx"
+      - "src/Root.tsx"
+      - "public/nuclear-boy-scout-*"
+      - ".github/workflows/render-nuclear.yml"
+
+env:
+  # NuclearBoyScout composition: 90.57 s voiceover @ 30 fps -> 2717 frames.
+  TOTAL_FRAMES: 2717
+  WORKERS: 20
+
+jobs:
+  render:
+    name: render chunk ${{ matrix.chunk }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        chunk: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19]
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      # npm ci wipes node_modules, so install first, THEN restore the browser cache.
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Cache Remotion browser
+        uses: actions/cache@v4
+        with:
+          path: node_modules/.remotion
+          key: remotion-browser-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+          restore-keys: |
+            remotion-browser-${{ runner.os }}-
+
+      - name: Ensure Remotion browser
+        run: npx remotion browser ensure
+
+      - name: Compute frame range
+        id: range
+        run: |
+          I=${{ matrix.chunk }}
+          N=${{ env.TOTAL_FRAMES }}
+          W=${{ env.WORKERS }}
+          START=$(( I * N / W ))
+          END=$(( (I + 1) * N / W - 1 ))
+          if [ "$I" -eq "$(( W - 1 ))" ]; then END=$(( N - 1 )); fi
+          echo "start=$START" >> "$GITHUB_OUTPUT"
+          echo "end=$END" >> "$GITHUB_OUTPUT"
+          echo "chunk $I -> frames $START..$END ($((END - START + 1)) frames)"
+
+      - name: Render chunk
+        run: |
+          npx remotion render NuclearBoyScout out/chunk_${{ matrix.chunk }}.mp4 \
+            --frames=${{ steps.range.outputs.start }}-${{ steps.range.outputs.end }} \
+            --gl=swangle \
+            --image-format=jpeg \
+            --concurrency=2 \
+            --muted
+
+      - name: Upload chunk
+        uses: actions/upload-artifact@v4
+        with:
+          name: nuclear-chunk-${{ matrix.chunk }}
+          path: out/chunk_${{ matrix.chunk }}.mp4
+          if-no-files-found: error
+
+  stitch_video:
+    name: stitch final video
+    needs: render
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      # merge-multiple puts every chunk_*.mp4 into ./chunks
+      - name: Download all chunks
+        uses: actions/download-artifact@v4
+        with:
+          path: chunks
+          pattern: nuclear-chunk-*
+          merge-multiple: true
+
+      - name: Inspect chunks
+        run: ls -la chunks
+
+      - name: Install ffmpeg
+        run: |
+          sudo apt-get update -y
+          sudo apt-get install -y ffmpeg
+          ffmpeg -version | head -n 1
+
+      - name: Concatenate chunks
+        run: |
+          cd chunks
+          : > list.txt
+          for i in $(seq 0 $(( ${{ env.WORKERS }} - 1 ))); do
+            echo "file 'chunk_$i.mp4'" >> list.txt
+          done
+          cat list.txt
+          ffmpeg -y -f concat -safe 0 -i list.txt -c copy ../final_silent.mp4 \
+            || ffmpeg -y -f concat -safe 0 -i list.txt -c:v libx264 -crf 18 -pix_fmt yuv420p ../final_silent.mp4
+
+      - name: Mux voiceover audio
+        run: |
+          ffmpeg -y -i final_silent.mp4 -i public/nuclear-boy-scout-voice.wav \
+            -c:v copy -c:a aac -b:a 192k -shortest final.mp4
+
+      - name: Upload final video
+        uses: actions/upload-artifact@v4
+        with:
+          name: nuclear-final-video
+          path: final.mp4
+          if-no-files-found: error
