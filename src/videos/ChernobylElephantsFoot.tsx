@@ -310,7 +310,7 @@ const S2 = ({ t }: Ctx) => {
     {[0, 1, 2, 3].map((i) => (
       <Box key={i} p={[Math.sin(i * 1.7) * (1.4 + 2.6 * rise), 6.6 + rise * 3.4 - rise * rise * 4.0, -0.6 + Math.cos(i * 2.3) * 1.1]} s={[0.35, 0.22, 0.28]} color="#2a323c" line={2} rot={[rise * 6 * i, rise * 5, rise * 4]} />
     ))}
-    <Sign p={[0, 2.6, -4.3]} s={[3.2, 0.62]} text="26 APRIL 1986" bg="#10141c" fg="#cfe6ff" size={46} />
+    <Sign p={[0, 2.6, -4.05]} s={[3.2, 0.62]} text="26 APRIL 1986" bg="#10141c" fg="#cfe6ff" size={46} />
   </>);
 };
 
@@ -393,8 +393,10 @@ const S5 = ({ t }: Ctx) => {
     <Card p={[0, 3.35, -3.9]} s={[2.6, 0.72]} a={big} title="RADIATION" value="8,000–10,000 R/h" fg="#ffca9a" border="#ff7a3a" />
     <Cyl p={[1.55, 0.75, -3.62]} rt={0.05} h={1.5} color="#3a424c" line={2} />
     <Gauge p={[1.55, 1.55, -3.6]} level={0.05 + needle * 0.95} s={1.0} rot={[0, -0.35, 0]} big />
-    <Cyl p={[-1.55, 0.72, -3.62]} rt={0.05} h={1.44} color="#3a424c" line={2} />
-    <Timer p={[-1.55, 1.5, -3.6]} a={timerK} secs={secs} />
+    {timerK > 0.02 ? <>
+      <Cyl p={[-1.55, 0.72, -3.62]} rt={0.05} h={1.44} color="#3a424c" line={2} />
+      <Timer p={[-1.55, 1.5, -3.6]} a={timerK} secs={secs} />
+    </> : null}
     <Card p={[-1.55, 2.45, -3.88]} s={[1.4, 0.42]} a={lethal} title="LETHAL DOSE" value="" fg="#ff6a5a" border="#ff5a4a" />
     <Glow p={[0, 1.2, -2.4]} r={3.0} color="rgba(255,110,50,1)" o={0.18 * lethal} />
     <Dust t={t * 0.7} n={12} area={[7, 5, 6]} color="rgba(255,190,120,.5)" />
