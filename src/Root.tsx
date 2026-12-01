@@ -5,6 +5,7 @@ import { DemonCore, DURATION as DEMON_CORE_DURATION } from "./videos/DemonCore";
 import { NuclearBoyScout, DURATION as NUCLEAR_BOY_SCOUT_DURATION } from "./videos/NuclearBoyScout";
 import { ChernobylElephantsFoot, DURATION as CHERNOBYL_DURATION } from "./videos/ChernobylElephantsFoot";
 import { LakeNyos, DURATION as LAKE_NYOS_DURATION } from "./videos/LakeNyos";
+import { Carrington, DURATION as CARRINGTON_DURATION } from "./videos/Carrington";
 
 export const Root: React.FC = () => (
   <>
@@ -39,6 +40,14 @@ export const Root: React.FC = () => (
       height={1280}
       fps={30}
       durationInFrames={LAKE_NYOS_DURATION}
+    />
+    <Composition
+      id="Carrington"
+      component={Carrington}
+      width={720}
+      height={1280}
+      fps={30}
+      durationInFrames={CARRINGTON_DURATION}
     />
   </>
 );
