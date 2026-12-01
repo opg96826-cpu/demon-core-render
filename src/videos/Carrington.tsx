@@ -107,28 +107,38 @@ const Aurora: React.FC<{ p: V3; s: [number, number]; t: number; bloom?: number; 
 const SunSphere: React.FC<{ r: number; t: number }> = ({ r, t }) => {
   const tex = React.useMemo(() => {
     const c = document.createElement("canvas"); c.width = 1024; c.height = 512; const g = c.getContext("2d")!;
-    g.fillStyle = "#ff9c1c"; g.fillRect(0, 0, 1024, 512);
-    for (let i = 0; i < 420; i++) {
-      const x = ((i * 7919) % 1000) / 1000 * 1024, y = ((i * 104729) % 1000) / 1000 * 512;
-      const rr = 6 + (i % 7) * 3.2;
-      g.fillStyle = i % 3 ? "rgba(255,190,60,0.10)" : "rgba(190,66,2,0.10)";
-      g.beginPath(); g.ellipse(x, y, rr * 2.4, rr, i * 0.7, 0, 7); g.fill();
+    const rnd = (() => { let s = 1859; return () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; }; })();
+    g.fillStyle = "#ffa11e"; g.fillRect(0, 0, 1024, 512);
+    // soft mottling
+    for (let i = 0; i < 260; i++) {
+      const x = rnd() * 1024, y = rnd() * 512, rr = 14 + rnd() * 34;
+      const gr = g.createRadialGradient(x, y, 0, x, y, rr);
+      const light = rnd() < 0.5;
+      gr.addColorStop(0, light ? `rgba(255,214,110,${0.06 + rnd() * 0.07})` : `rgba(206,80,0,${0.05 + rnd() * 0.06})`);
+      gr.addColorStop(1, "rgba(0,0,0,0)");
+      g.fillStyle = gr; g.beginPath(); g.arc(x, y, rr, 0, 7); g.fill();
     }
-    for (let i = 0; i < 3200; i++) {
-      const x = ((i * 15485863) % 1000) / 1000 * 1024, y = ((i * 32452843) % 1000) / 1000 * 512;
-      const rr = 1.4 + (i % 5) * 0.9;
-      g.fillStyle = i % 2 ? "rgba(255,225,130,0.14)" : "rgba(170,52,0,0.12)";
+    // fine granulation, soft
+    for (let i = 0; i < 420; i++) {
+      const x = rnd() * 1024, y = rnd() * 512, rr = 3 + rnd() * 7;
+      g.fillStyle = rnd() < 0.5 ? "rgba(255,226,140,0.08)" : "rgba(180,54,0,0.07)";
       g.beginPath(); g.arc(x, y, rr, 0, 7); g.fill();
     }
-    for (let i = 0; i < 46; i++) {
-      const x = ((i * 3571) % 1000) / 1000 * 1024, y = ((i * 2377) % 1000) / 1000 * 512;
-      g.fillStyle = "rgba(255,246,205,0.12)"; g.beginPath(); g.ellipse(x, y, 10 + (i % 5) * 6, 3 + (i % 4) * 2, i * 0.4, 0, 7); g.fill();
+    // faculae
+    for (let i = 0; i < 34; i++) {
+      const x = rnd() * 1024, y = rnd() * 512;
+      g.fillStyle = "rgba(255,246,205,0.10)"; g.beginPath(); g.ellipse(x, y, 10 + rnd() * 26, 3 + rnd() * 6, rnd() * 3, 0, 7); g.fill();
     }
-    for (let i = 0; i < 6; i++) {
-      const x = 90 + i * 165, y = 70 + ((i * 97) % 380), rr = 4 + (i % 3) * 2.2;
-      g.fillStyle = "rgba(120,40,2,0.30)"; g.beginPath(); g.ellipse(x, y, rr * 2.4, rr * 1.6, 0.2, 0, 7); g.fill();
-      g.fillStyle = "rgba(74,22,0,0.74)"; g.beginPath(); g.ellipse(x, y, rr * 1.1, rr * 0.8, 0.2, 0, 7); g.fill();
-      g.fillStyle = "rgba(28,7,0,0.82)"; g.beginPath(); g.ellipse(x, y, rr * 0.5, rr * 0.36, 0.2, 0, 7); g.fill();
+    // sunspots: penumbra + umbra
+    const spots: [number, number, number][] = [[210, 170, 9], [520, 250, 7], [760, 160, 11], [880, 350, 6], [400, 390, 8], [640, 420, 5], [120, 300, 5]];
+    for (const [x, y, rr] of spots) {
+      const gr = g.createRadialGradient(x, y, rr * 0.4, x, y, rr * 2.6);
+      gr.addColorStop(0, "rgba(96,30,2,0.42)");
+      gr.addColorStop(0.6, "rgba(120,44,6,0.25)");
+      gr.addColorStop(1, "rgba(120,44,6,0)");
+      g.fillStyle = gr; g.beginPath(); g.arc(x, y, rr * 2.6, 0, 7); g.fill();
+      g.fillStyle = "rgba(52,14,0,0.82)"; g.beginPath(); g.ellipse(x, y, rr, rr * 0.82, 0.2, 0, 7); g.fill();
+      g.fillStyle = "rgba(20,4,0,0.9)"; g.beginPath(); g.ellipse(x, y, rr * 0.58, rr * 0.46, 0.2, 0, 7); g.fill();
     }
     const tx = new THREE.CanvasTexture(c); tx.colorSpace = THREE.SRGBColorSpace; tx.anisotropy = 8; return tx;
   }, []);
@@ -176,8 +186,8 @@ const Sun: React.FC<{ p: V3; r: number; t: number; flare?: number }> = ({ p, r, 
       c.clearRect(0, 0, W, H);
       c.save(); c.translate(W / 2, H / 2); c.scale(1, 0.22);
       const g = c.createRadialGradient(0, 0, 0, 0, 0, W * 0.5);
-      g.addColorStop(0, "rgba(255,255,245,0.50)");
-      g.addColorStop(0.12, "rgba(255,238,190,0.30)");
+      g.addColorStop(0, "rgba(255,255,245,0.34)");
+      g.addColorStop(0.12, "rgba(255,238,190,0.20)");
       g.addColorStop(0.3, "rgba(255,200,100,0.12)");
       g.addColorStop(0.62, "rgba(255,160,50,0.03)");
       g.addColorStop(1, "rgba(255,140,30,0)");
